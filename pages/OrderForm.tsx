@@ -3,6 +3,7 @@ import { useForm, useFieldArray, Controller, type FieldErrors } from 'react-hook
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import { supabase } from '../services/supabaseClient';
+import { TRACK_FORM_KEY } from '../utils/trackLink';
 import type { OrderFormData, Product } from '../types';
 import Header from '../components/Header';
 import FormSection from '../components/FormSection';
@@ -404,6 +405,11 @@ export const PrefilledPhoto = ({ url, index }: { url: string; index: number }): 
 const OrderForm = (): React.JSX.Element => {
   const { subscriberId, facebookU } = useParams<{ subscriberId?: string; numProducts?: string; facebookU?: string }>();
   const normalizedFacebookU = isUuid(facebookU) ? facebookU.trim() : null;
+  // The thank-you page finds this form's "Track your cake" link with it, also after a card payment return.
+  useEffect(() => {
+    if (!normalizedFacebookU) return;
+    try { sessionStorage.setItem(TRACK_FORM_KEY, normalizedFacebookU); } catch { /* The link is optional. */ }
+  }, [normalizedFacebookU]);
   const location = useLocation();
   const preview = staffPreviewRequest(location.search);
   const isPreview = preview.active;
@@ -530,7 +536,7 @@ const OrderForm = (): React.JSX.Element => {
         if (cancelled) return;
         if (submittedOrder) {
           navigate('/thank-you', {
-            state: { orderNumber: submittedOrder.order_number_text },
+            state: { orderNumber: submittedOrder.order_number_text, facebookU: normalizedFacebookU },
             replace: true,
           });
           return;
@@ -752,7 +758,7 @@ const OrderForm = (): React.JSX.Element => {
         if (existingOrder) {
           updateSubmissionStage('complete');
           navigate('/thank-you', {
-            state: { orderNumber: existingOrder.order_number_text },
+            state: { orderNumber: existingOrder.order_number_text, facebookU: normalizedFacebookU },
             replace: true,
           });
           return;
@@ -1030,7 +1036,7 @@ const OrderForm = (): React.JSX.Element => {
           try { sessionStorage.removeItem(attemptStorageKey); } catch { /* Order success does not depend on browser storage. */ }
           updateSubmissionStage('complete');
           navigate('/thank-you', {
-            state: { orderNumber: serverResponse.orderNumber },
+            state: { orderNumber: serverResponse.orderNumber, facebookU: normalizedFacebookU },
           });
           return;
         }
@@ -1115,7 +1121,7 @@ const OrderForm = (): React.JSX.Element => {
       }
 
       updateSubmissionStage('complete');
-      navigate('/thank-you', { state: { orderNumber } });
+      navigate('/thank-you', { state: { orderNumber, facebookU: normalizedFacebookU } });
     } catch (error) {
       const safeError = await customerSafeError(error);
       setSubmissionError({

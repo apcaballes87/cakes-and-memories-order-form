@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import Header from '../components/Header';
 import { supabase } from '../services/supabaseClient';
+import { fetchTrackUrl, trackFormId } from '../utils/trackLink';
 
 type PaymentStatus = 'not_payment' | 'verifying' | 'confirmed' | 'pending';
 
@@ -72,6 +73,20 @@ const ThankYou = (): React.JSX.Element => {
   const [verificationAttempt, setVerificationAttempt] = React.useState(0);
 
   const orderNumber = verifiedOrderNumber || location.state?.orderNumber || null;
+  const trackFormKey = trackFormId(location.state?.facebookU);
+  const [trackUrl, setTrackUrl] = React.useState<string | null>(null);
+  const orderSaved = paymentStatus === 'not_payment' || paymentStatus === 'confirmed';
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!orderSaved || !trackFormKey) return;
+    void fetchTrackUrl(trackFormKey).then((url) => {
+      if (!cancelled) setTrackUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [orderSaved, trackFormKey]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -191,6 +206,22 @@ const ThankYou = (): React.JSX.Element => {
                 <div className="bg-lightBg p-3 rounded-lg border border-dashed border-primaryLight mb-6">
                   <p className="text-sm text-gray-800">Your Order Reference is:</p>
                   <p className="text-lg font-bold text-primary">{orderNumber}</p>
+                </div>
+              )}
+
+              {trackUrl && (
+                <div className="bg-lightBg p-4 rounded-xl border border-primaryLight mb-6 text-left">
+                  <p className="font-bold text-primary mb-1">Track your cake</p>
+                  <p className="text-sm text-gray-700 mb-3">
+                    See your order&apos;s status anytime: confirmed, baking, decorating and ready.
+                    Sign up once on our website and all your orders stay in one place.
+                  </p>
+                  <a
+                    href={trackUrl}
+                    className="block w-full text-center bg-teal text-white font-bold py-3 px-4 rounded-2xl hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal transition-all"
+                  >
+                    Track my order
+                  </a>
                 </div>
               )}
 
