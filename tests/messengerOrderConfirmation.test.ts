@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   sessions: [] as unknown[],
   updates: [] as Record<string, unknown>[],
   filters: [] as [string, unknown][],
+  trackToken: null as unknown,
+  rpcCalls: [] as [string, unknown][],
   handler: null as null | ((req: Request) => Promise<Response>),
 }));
 function query(data: unknown, record = false) {
@@ -15,11 +17,18 @@ function query(data: unknown, record = false) {
   return result;
 }
 vi.mock('../supabase/functions/_shared/order-submission', () => ({
-  createAdminClient: () => ({ from: (table: string) => {
-    if (table === 'messenger_settings') return query(state.settings);
-    if (table === 'messenger_sessions') return query(state.sessions);
-    return query(state.claimed, true);
-  } }),
+  createAdminClient: () => ({
+    from: (table: string) => {
+      if (table === 'messenger_settings') return query(state.settings);
+      if (table === 'messenger_sessions') return query(state.sessions);
+      return query(state.claimed, true);
+    },
+    rpc: vi.fn(async (name: string, args: unknown) => {
+      state.rpcCalls.push([name, args]);
+      if (state.trackToken instanceof Error) throw state.trackToken;
+      return { data: state.trackToken, error: null };
+    }),
+  }),
 }));
 beforeAll(async () => {
   vi.stubGlobal('Deno', {
@@ -29,7 +38,7 @@ beforeAll(async () => {
   await import('../supabase/functions/messenger-order-confirmation/index');
 });
 beforeEach(() => {
-  state.claimed = []; state.updates = []; state.filters = [];
+  state.claimed = []; state.updates = []; state.filters = []; state.trackToken = null; state.rpcCalls = [];
   state.settings = { mode: 'live', account_id: 'acct', verified_at: 'now', legacy_disabled_at: 'now', test_psids: [] };
   state.sessions = [{ psid: '123456789', account_id: 'acct', conversation_id: 'conv-1', last_inbound_at: new Date().toISOString() }];
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{"data":{"messageId":"zm_1"}}')));
@@ -79,5 +88,24 @@ describe('Messenger order confirmation', () => {
     expect((await post({ orderId: 42, token: 'real' })).status).toBe(502);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(state.updates.at(-1)).toMatchObject({ status: 'failed', detail: 'Zernio 404: {"error":"conversation not found"}' });
+  });
+  it('adds the "Track your cake" link for the order', async () => {
+    state.claimed = [{ psid: '123456789', order_number: 'CEB-261201-006' }];
+    state.trackToken = 'AbCdEfGhIjKlMnOpQrStUv_-';
+    await post({ orderId: 42, token: 'real' });
+    expect(state.rpcCalls).toEqual([['order_track_token', { p_fb_order_id: 42 }]]);
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(body.message).toBe(
+      'We received your order form! Your order number is CEB-261201-006. Please give our staff time to confirm your order details and payment. Thank you!'
+      + "\n\nTrack your cake's status anytime on our website. Sign up once and all your orders stay in one place: https://production.cakesandmemories.com/t/AbCdEfGhIjKlMnOpQrStUv_-",
+    );
+  });
+  it('still sends the plain message when the link cannot be made', async () => {
+    state.claimed = [{ psid: '123456789', order_number: 'CEB-1' }];
+    state.trackToken = new Error('db down');
+    await post({ orderId: 42, token: 'real' });
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(body.message).not.toContain('/t/');
+    expect(state.updates.at(-1)).toMatchObject({ status: 'sent' });
   });
 });

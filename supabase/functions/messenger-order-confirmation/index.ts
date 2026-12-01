@@ -7,14 +7,34 @@ import { createAdminClient } from '../_shared/order-submission.ts'
 // dashboard's Messenger sends.
 const ZERNIO_API_BASE = 'https://zernio.com/api/v1'
 const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
+// "Track your cake": opens My cakes & rewards on cakesandmemories.com (order-list dashboard, api/track.ts).
+export const TRACK_BASE = 'https://production.cakesandmemories.com/t/'
+const TRACK_TOKEN = /^[A-Za-z0-9_-]{24}$/
+
+export const trackUrl = (token?: string | null) => token && TRACK_TOKEN.test(token) ? `${TRACK_BASE}${token}` : null
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json' },
 })
 
-export const confirmationMessage = (orderNumber?: string | null) => orderNumber
-  ? `We received your order form! Your order number is ${orderNumber}. Please give our staff time to confirm your order details and payment. Thank you!`
-  : 'We received your order form! Please give our staff time to confirm your order details and payment. Thank you!'
+export const confirmationMessage = (orderNumber?: string | null, track?: string | null) => {
+  const received = orderNumber
+    ? `We received your order form! Your order number is ${orderNumber}. Please give our staff time to confirm your order details and payment. Thank you!`
+    : 'We received your order form! Please give our staff time to confirm your order details and payment. Thank you!'
+  return track
+    ? `${received}\n\nTrack your cake's status anytime on our website. Sign up once and all your orders stay in one place: ${track}`
+    : received
+}
+
+/** The order's "Track your cake" link. Never blocks the confirmation: no link, plain message. */
+async function orderTrackUrl(admin: ReturnType<typeof createAdminClient>, orderId: number) {
+  try {
+    const { data, error } = await admin.rpc('order_track_token', { p_fb_order_id: orderId })
+    return error ? null : trackUrl(typeof data === 'string' ? data : null)
+  } catch {
+    return null
+  }
+}
 
 type SendSettings = { mode: string; account_id?: string | null; verified_at?: string | null; legacy_disabled_at?: string | null; test_psids?: string[] | null }
 /** Mirrors messenger_sends_to: full live mode, or a test PSID while the rest stays in shadow. */
@@ -78,7 +98,7 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         accountId: session.account_id,
-        message: confirmationMessage(orderNumber),
+        message: confirmationMessage(orderNumber, await orderTrackUrl(admin, orderId as number)),
         messagingType: 'RESPONSE',
       }),
       signal: AbortSignal.timeout(15_000),
