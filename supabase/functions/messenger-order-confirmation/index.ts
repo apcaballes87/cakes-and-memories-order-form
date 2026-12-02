@@ -8,7 +8,8 @@ import { createAdminClient } from '../_shared/order-submission.ts'
 const ZERNIO_API_BASE = 'https://zernio.com/api/v1'
 const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
 // "Track your cake": opens My cakes & rewards on cakesandmemories.com (order-list dashboard, api/track.ts).
-export const TRACK_BASE = 'https://production.cakesandmemories.com/t/'
+// NOTE: the deployed copy of this function lives in the order-list dashboard repo (supabase/functions/messenger-order-confirmation).
+export const TRACK_BASE = 'https://account.cakesandmemories.com/pages/01a22636-5245-7fb9-8317-4b0e0ebba9e9?claim='
 const TRACK_TOKEN = /^[A-Za-z0-9_-]{24}$/
 
 export const trackUrl = (token?: string | null) => token && TRACK_TOKEN.test(token) ? `${TRACK_BASE}${token}` : null
