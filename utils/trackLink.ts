@@ -5,7 +5,8 @@ import { supabase } from '../services/supabaseClient';
 
 /** sessionStorage key: the facebookU of the form this browser last opened (kept across a card payment). */
 export const TRACK_FORM_KEY = 'cm-track-form';
-export const TRACK_BASE = 'https://production.cakesandmemories.com/t/';
+// Straight to the website Rewards page (account.cakesandmemories.com); customers never see the staff dashboard address.
+export const TRACK_BASE = 'https://account.cakesandmemories.com/pages/01a22636-5245-7fb9-8317-4b0e0ebba9e9?claim=';
 const TRACK_TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -97,7 +97,7 @@ describe('Messenger order confirmation', () => {
     const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
     expect(body.message).toBe(
       'We received your order form! Your order number is CEB-261201-006. Please give our staff time to confirm your order details and payment. Thank you!'
-      + "\n\nTrack your cake's status anytime on our website. Sign up once and all your orders stay in one place: https://production.cakesandmemories.com/t/AbCdEfGhIjKlMnOpQrStUv_-",
+      + "\n\nTrack your cake's status anytime on our website. Sign up once and all your orders stay in one place: https://account.cakesandmemories.com/pages/01a22636-5245-7fb9-8317-4b0e0ebba9e9?claim=AbCdEfGhIjKlMnOpQrStUv_-",
     );
   });
   it('still sends the plain message when the link cannot be made', async () => {
