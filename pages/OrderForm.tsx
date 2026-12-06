@@ -1491,7 +1491,7 @@ const OrderForm = (): React.JSX.Element => {
                   )}
 
                   <Textarea<OrderFormData> label="Message on Cake" name={`products.${index}.message`} register={register} placeholder="e.g. Happy Birthday, Juan!" />
-                  <Textarea<OrderFormData> label="Additional Details" name={`products.${index}.details`} register={register} placeholder="Design specifications, color, etc." />
+                  <Textarea<OrderFormData> label="Additional Details" name={`products.${index}.details`} register={register} placeholder="Design, colors, topper type (edible, printout or toy), etc." />
                   <Input<OrderFormData>
                     label="Quantity"
                     name={`products.${index}.quantity`}
