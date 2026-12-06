@@ -184,6 +184,12 @@ const PAYMENT_QR_MAP: Record<string, string> = {
   'Metrobank': 'https://congofivupobtfudnhni.supabase.co/storage/v1/object/public/files/paymentoptions/cakesandmemories-metrobank.webp',
 };
 
+// Account numbers as text under the QR, for customers who cannot scan it (Messenger, 2026-11/12).
+// Only numbers staff already send in chat. Add the others here when known.
+const PAYMENT_ACCOUNT_TEXT: Record<string, { name: string; number: string }> = {
+  'GCash': { name: 'Rawan C.', number: '0917 625 2875' },
+};
+
 const PAYMENT_OPTIONS = ["GCash", "Maya", "GoTyme", "BPI Bank Transfer", "Unionbank", "Metrobank", "Credit Card", "Store Payment"];
 
 type SubmissionStage = 'idle' | 'validating' | 'preparing' | 'uploading' | 'saving' | 'payment' | 'complete';
@@ -1485,7 +1491,7 @@ const OrderForm = (): React.JSX.Element => {
                   )}
 
                   <Textarea<OrderFormData> label="Message on Cake" name={`products.${index}.message`} register={register} placeholder="e.g. Happy Birthday, Juan!" />
-                  <Textarea<OrderFormData> label="Additional Details" name={`products.${index}.details`} register={register} placeholder="Design specifications, color, etc." />
+                  <Textarea<OrderFormData> label="Additional Details" name={`products.${index}.details`} register={register} placeholder="Design, colors, topper type (edible, printout or toy), etc." />
                   <Input<OrderFormData>
                     label="Quantity"
                     name={`products.${index}.quantity`}
@@ -1682,6 +1688,20 @@ const OrderForm = (): React.JSX.Element => {
                   alt={`${watchPaymentOption} QR`}
                   className="w-64 h-auto rounded-2xl border border-gray-200 shadow-md"
                 />
+                {PAYMENT_ACCOUNT_TEXT[watchPaymentOption] && (
+                  <div className="flex flex-col items-center gap-1 rounded-xl bg-gray-50 px-4 py-2 text-center" data-testid="payment-account-text">
+                    <p className="text-xs text-gray-500">Can't scan? Send to this {watchPaymentOption} number:</p>
+                    <p className="text-lg font-bold tracking-wide text-gray-900 select-all">{PAYMENT_ACCOUNT_TEXT[watchPaymentOption].number}</p>
+                    <p className="text-xs text-gray-600">{PAYMENT_ACCOUNT_TEXT[watchPaymentOption].name}</p>
+                    <button
+                      type="button"
+                      onClick={() => { void navigator.clipboard?.writeText(PAYMENT_ACCOUNT_TEXT[watchPaymentOption].number.replace(/\s/g, '')); }}
+                      className="mt-1 rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                    >
+                      Copy number
+                    </button>
+                  </div>
+                )}
                 <p className="text-xs text-gray-500 text-center">After paying, please upload your payment screenshot below.</p>
               </div>
             )}

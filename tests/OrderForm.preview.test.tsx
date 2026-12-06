@@ -62,6 +62,9 @@ describe('Read-only signed staff preview', () => {
     const { container } = renderPreview();
     expect(await screen.findByDisplayValue('09171234567')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'GCash', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // Customers who cannot scan the QR see the GCash number as text.
+    expect(screen.getByTestId('payment-account-text')).toHaveTextContent('0917 625 2875');
+    expect(screen.getByTestId('payment-account-text')).toHaveTextContent('Rawan C.');
     expect(screen.getByAltText('Saved payment screenshot')).toHaveAttribute('src', receipt);
     expect(screen.getByRole('link', { name: 'Open saved payment screenshot' })).toHaveAttribute('href', receipt);
     expect(screen.getByRole('button', { name: 'Remove saved payment screenshot' })).toBeDisabled();
