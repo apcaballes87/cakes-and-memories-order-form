@@ -92,6 +92,17 @@ describe('AddressModal pin reminder', () => {
     });
   });
 
+  it('treats the unmoved default map center as no pin', async () => {
+    const onSelect = renderModal(vi.fn(), { lat: 10.3157, lng: 123.8854 });
+    await waitFor(() => expect(screen.queryByText('Loading map...')).not.toBeInTheDocument());
+    await screen.findByRole('button', { name: 'Use current location' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Address' }));
+    expect(screen.getByText('Please add a map pin')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue without a pin' }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ coordinates: null, source: 'manual' }));
+  });
+
   it('does not ask again when the address already has a pin', async () => {
     const onSelect = renderModal(vi.fn(), { lat: 10.31, lng: 123.88 });
     await waitFor(() => expect(screen.queryByText('Loading map...')).not.toBeInTheDocument());
