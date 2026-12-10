@@ -12,6 +12,7 @@ type FeeState =
     | { kind: 'unavailable'; reason: string };
 
 interface DeliveryFeeEstimateProps {
+    /** The personal order link, or null for the regular form (the dashboard then limits per visitor). */
     facebookU: string | null;
     coordinates: Coordinates | null;
 }
@@ -22,7 +23,7 @@ const usable = (point: Coordinates | null): point is Coordinates => Boolean(
 
 /**
  * The estimated delivery fee for the customer's map pin. The customer pays the driver in cash on the delivery day,
- * so this is information only. Hidden without an order link or a pin.
+ * so this is information only. Hidden without a pin.
  */
 const DeliveryFeeEstimate = ({ facebookU, coordinates }: DeliveryFeeEstimateProps): React.JSX.Element | null => {
     const [state, setState] = useState<FeeState>({ kind: 'idle' });
@@ -30,7 +31,7 @@ const DeliveryFeeEstimate = ({ facebookU, coordinates }: DeliveryFeeEstimateProp
     const lng = usable(coordinates) ? Number(coordinates.lng.toFixed(5)) : null;
 
     useEffect(() => {
-        if (!facebookU || lat === null || lng === null) {
+        if (lat === null || lng === null) {
             setState({ kind: 'idle' });
             return;
         }
@@ -42,7 +43,7 @@ const DeliveryFeeEstimate = ({ facebookU, coordinates }: DeliveryFeeEstimateProp
                 const response = await fetch(DELIVERY_FEE_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ facebookU, lat, lng }),
+                    body: JSON.stringify(facebookU ? { facebookU, lat, lng } : { lat, lng }),
                     credentials: 'omit',
                     cache: 'no-store',
                     signal: controller.signal,

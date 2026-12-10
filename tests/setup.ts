@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+
+// The form keeps a copy in browser storage (utils/formDraftStorage.ts): start every test empty.
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 Object.defineProperty(Element.prototype, 'scrollIntoView', {
   configurable: true,
