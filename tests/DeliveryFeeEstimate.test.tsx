@@ -34,13 +34,20 @@ describe('DeliveryFeeEstimate', () => {
     expect(await screen.findByText(/outside our area for an online estimate/, {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
-  it('asks nothing without an order link or a pin', () => {
+  it('asks nothing without a pin', () => {
     const fetchMock = reply({});
     vi.stubGlobal('fetch', fetchMock);
-    const { container, rerender } = render(<DeliveryFeeEstimate facebookU={null} coordinates={PIN} />);
-    rerender(<DeliveryFeeEstimate facebookU={LINK} coordinates={null} />);
+    const { container } = render(<DeliveryFeeEstimate facebookU={LINK} coordinates={null} />);
     expect(container).toBeEmptyDOMElement();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('also works on the regular form (no order link)', async () => {
+    const fetchMock = reply({ available: true, price: 180, currency: 'PHP', distanceKm: 3, vehicle: 'car' });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<DeliveryFeeEstimate facebookU={null} coordinates={PIN} />);
+    expect(await screen.findByText('Estimated delivery fee: ₱180', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ lat: 10.34012, lng: 123.89521 });
   });
 
   it('shows the staff message when the request fails', async () => {

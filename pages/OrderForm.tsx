@@ -10,6 +10,7 @@ import FormSection from '../components/FormSection';
 import { Input, Textarea, Checkbox, ChoiceChipGroup } from '../components/FormElements';
 import MapPlaceholder from '../components/MapPlaceholder';
 import DeliveryFeeEstimate from '../components/DeliveryFeeEstimate';
+import { clearDraft, filesSignature, loadDraftFiles, loadDraftText, pruneDraftFiles, regularFormKey, saveDraftFiles, saveDraftText } from '../utils/formDraftStorage';
 import AddressModal from '../components/AddressModal';
 import { SavedAddressList, SavedChips, parseSavedDetails, type SavedAddress, type SavedDetails } from '../components/SavedChoices';
 import { formatPhoneNumber } from '../utils/helpers';
@@ -452,6 +453,14 @@ const OrderForm = (): React.JSX.Element => {
   const [addressSource, setAddressSource] = useState<'map' | 'manual'>('manual');
   // A repeat customer's past names, numbers and addresses (Messenger drafts only).
   const [savedDetails, setSavedDetails] = useState<SavedDetails | null>(null);
+  // Keep the form on this device, so a refresh does not erase it (utils/formDraftStorage.ts).
+  // Personal links keep the copy on this device; the regular form only for this browser tab.
+  const [regularKey] = useState(regularFormKey);
+  const draftLinkKey = normalizedFacebookU || (routeSubscriberId && routeSubscriberId !== 'default-user' ? `s-${routeSubscriberId}` : regularKey);
+  const [loadFinished, setLoadFinished] = useState(false);
+  const [restoredFromDevice, setRestoredFromDevice] = useState(false);
+  const draftReadyRef = useRef(false);
+  const savedFilesSignatureRef = useRef('');
   const attemptStorageKey = `order-form-attempt:${normalizedFacebookU || routeSubscriberId || 'default-user'}`;
   const submissionIdRef = useRef(isPreview ? crypto.randomUUID() : retainedSubmissionId(attemptStorageKey));
   const submissionStageRef = useRef<SubmissionStage>('idle');
@@ -470,6 +479,8 @@ const OrderForm = (): React.JSX.Element => {
     handleSubmit,
     control,
     watch,
+    getValues,
+    reset,
     setValue,
     setError,
     clearErrors,
@@ -521,7 +532,7 @@ const OrderForm = (): React.JSX.Element => {
     let cancelled = false;
 
     const fetchPreFilledData = async () => {
-      if (!isPreview && (!normalizedFacebookU || isDefaultUser)) return;
+      if (!isPreview && (!normalizedFacebookU || isDefaultUser)) { setLoadFinished(true); return; }
       setIsLoading(true);
       try {
         let data: Record<string, any> | null = null;
@@ -546,6 +557,7 @@ const OrderForm = (): React.JSX.Element => {
         if (submittedOrderError) throw submittedOrderError;
         if (cancelled) return;
         if (submittedOrder) {
+          void clearDraft(draftLinkKey);
           navigate('/thank-you', {
             state: { orderNumber: submittedOrder.order_number_text, facebookU: normalizedFacebookU },
             replace: true,
@@ -670,7 +682,7 @@ const OrderForm = (): React.JSX.Element => {
           });
         }
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) { setIsLoading(false); setLoadFinished(true); }
       }
     };
 
@@ -697,6 +709,92 @@ const OrderForm = (): React.JSX.Element => {
       }
     };
   }, []);
+
+  // After the order link has loaded, put back what the customer entered on this device before a refresh.
+  useEffect(() => {
+    if (!loadFinished || isPreview || draftReadyRef.current) return;
+    let cancelled = false;
+    (async () => {
+      void pruneDraftFiles();
+      const saved = loadDraftText(draftLinkKey);
+      if (saved) {
+        const files = await loadDraftFiles(draftLinkKey);
+        if (cancelled) return;
+        const current = getValues();
+        const savedProducts = Array.isArray(saved.values.products) ? saved.values.products as Array<Record<string, unknown>> : current.products;
+        const products = savedProducts.map((product, index) => ({
+          ...(current.products[index] ?? current.products[0]),
+          ...product,
+          images: files?.products[index] ?? [],
+        })) as Product[];
+        let paymentScreenshot: FileList | null = null;
+        if (files?.payment) {
+          if (typeof DataTransfer !== 'undefined') {
+            const transfer = new DataTransfer();
+            transfer.items.add(files.payment);
+            paymentScreenshot = transfer.files;
+          } else {
+            paymentScreenshot = [files.payment] as unknown as FileList;
+          }
+        }
+        reset({ ...current, ...(saved.values as Partial<OrderFormData>), products, paymentScreenshot });
+        setDeliveryCoordinates(saved.deliveryCoordinates);
+        setAddressSource(saved.addressSource === 'map' ? 'map' : 'manual');
+        setImagePreviews(Object.fromEntries(products
+          .map((product, index) => [index, (product.images || []).map((file) => URL.createObjectURL(file))] as const)
+          .filter(([, urls]) => urls.length > 0)));
+        if (files?.payment) setPaymentPreview(URL.createObjectURL(files.payment));
+        savedFilesSignatureRef.current = files ? filesSignature(files) : '';
+        setRestoredFromDevice(true);
+      }
+      draftReadyRef.current = true;
+    })();
+    return () => { cancelled = true; };
+  }, [draftLinkKey, getValues, isPreview, loadFinished, reset]);
+
+  // Save on this device while the customer types (text in localStorage, photos in IndexedDB).
+  const saveTimerRef = useRef<number | undefined>(undefined);
+  const deliveryCoordinatesRef = useRef(deliveryCoordinates);
+  const addressSourceRef = useRef(addressSource);
+  const scheduleDraftSave = React.useCallback(() => {
+    if (!draftReadyRef.current || isPreview) return;
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      const values = getValues();
+      const { paymentScreenshot, ...rest } = values;
+      const products = (values.products || []).map(({ images, ...product }) => product);
+      saveDraftText(draftLinkKey, {
+        values: { ...rest, products },
+        deliveryCoordinates: deliveryCoordinatesRef.current,
+        addressSource: addressSourceRef.current,
+      });
+      const files = {
+        products: (values.products || []).map((product) => [...(product.images || [])]),
+        payment: paymentScreenshot?.[0] ?? null,
+      };
+      const signature = filesSignature(files);
+      if (signature !== savedFilesSignatureRef.current) {
+        savedFilesSignatureRef.current = signature;
+        void saveDraftFiles(draftLinkKey, files);
+      }
+    }, 400);
+  }, [draftLinkKey, getValues, isPreview]);
+
+  useEffect(() => {
+    deliveryCoordinatesRef.current = deliveryCoordinates;
+    addressSourceRef.current = addressSource;
+    scheduleDraftSave();
+  }, [addressSource, deliveryCoordinates, scheduleDraftSave]);
+
+  useEffect(() => {
+    const subscription = watch(() => scheduleDraftSave());
+    return () => { subscription.unsubscribe(); window.clearTimeout(saveTimerRef.current); };
+  }, [scheduleDraftSave, watch]);
+
+  const startOver = async () => {
+    await clearDraft(draftLinkKey);
+    window.location.reload();
+  };
 
   const deliveryMethod = watch('deliveryMethod');
   const isDifferentReceiver = watch('isDifferentReceiver');
@@ -791,6 +889,7 @@ const OrderForm = (): React.JSX.Element => {
         if (existingOrderError) throw existingOrderError;
         if (existingOrder) {
           updateSubmissionStage('complete');
+          void clearDraft(draftLinkKey);
           navigate('/thank-you', {
             state: { orderNumber: existingOrder.order_number_text, facebookU: normalizedFacebookU },
             replace: true,
@@ -1069,6 +1168,7 @@ const OrderForm = (): React.JSX.Element => {
         if (serverResponse.kind === 'order_created') {
           try { sessionStorage.removeItem(attemptStorageKey); } catch { /* Order success does not depend on browser storage. */ }
           updateSubmissionStage('complete');
+          void clearDraft(draftLinkKey);
           navigate('/thank-you', {
             state: { orderNumber: serverResponse.orderNumber, facebookU: normalizedFacebookU },
           });
@@ -1155,6 +1255,8 @@ const OrderForm = (): React.JSX.Element => {
       }
 
       updateSubmissionStage('complete');
+      void clearDraft(draftLinkKey);
+          void clearDraft(draftLinkKey);
       navigate('/thank-you', { state: { orderNumber, facebookU: normalizedFacebookU } });
     } catch (error) {
       const safeError = await customerSafeError(error);
@@ -1198,6 +1300,14 @@ const OrderForm = (): React.JSX.Element => {
       )}
       <Header />
       <main className="max-w-md mx-auto p-4">
+        {restoredFromDevice && !isPreview && (
+          <div className="mb-4 rounded-2xl border border-teal bg-teal/10 p-3 text-sm text-gray-800 flex items-center justify-between gap-3" role="status">
+            <span>We kept what you entered before.</span>
+            <button type="button" onClick={() => { void startOver(); }} className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-100">
+              Start over
+            </button>
+          </div>
+        )}
         {isPreview && <aside className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4" role="status">
           <h1 className="text-lg font-bold">Staff preview — not sent, read-only</h1>
           <p className="mt-2 text-sm">This is the saved draft for staff review. Submission, uploads and payment are disabled.</p>
