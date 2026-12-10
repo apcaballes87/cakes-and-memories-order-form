@@ -10,6 +10,8 @@ import FormSection from '../components/FormSection';
 import { Input, Textarea, Checkbox, ChoiceChipGroup } from '../components/FormElements';
 import MapPlaceholder from '../components/MapPlaceholder';
 import AddressModal from '../components/AddressModal';
+import { SavedAddressList, SavedChips, parseSavedDetails, type SavedAddress, type SavedDetails } from '../components/SavedChoices';
+import { formatPhoneNumber } from '../utils/helpers';
 import { Plus, Trash2, LoaderCircle } from 'lucide-react';
 import {
   ImageUploadError,
@@ -447,6 +449,8 @@ const OrderForm = (): React.JSX.Element => {
   const [isAddressModalOpen, setAddressModalOpen] = useState(false);
   const [deliveryCoordinates, setDeliveryCoordinates] = useState<{ lat: number; lng: number } | null>(null);
   const [addressSource, setAddressSource] = useState<'map' | 'manual'>('manual');
+  // A repeat customer's past names, numbers and addresses (Messenger drafts only).
+  const [savedDetails, setSavedDetails] = useState<SavedDetails | null>(null);
   const attemptStorageKey = `order-form-attempt:${normalizedFacebookU || routeSubscriberId || 'default-user'}`;
   const submissionIdRef = useRef(isPreview ? crypto.randomUUID() : retainedSubmissionId(attemptStorageKey));
   const submissionStageRef = useRef<SubmissionStage>('idle');
@@ -629,6 +633,27 @@ const OrderForm = (): React.JSX.Element => {
           } else {
             setValue('deliveryMethod', 'Delivery');
           }
+
+          // Repeat customer: offer their saved details. Never blocks the form.
+          if (!isPreview && messengerDraftRef.current && normalizedFacebookU) {
+            try {
+              const { data: savedData, error: savedError } = await supabase
+                .rpc('order_form_saved_details', { p_facebook_u: normalizedFacebookU });
+              const saved = savedError ? null : parseSavedDetails(savedData);
+              if (!cancelled && saved) {
+                setSavedDetails(saved);
+                // Fill a blank name and number with the newest saved ones. The address stays the customer's choice.
+                if (!String(data.Name || '').trim() && saved.names[0]) {
+                  setValue('name', saved.names[0]);
+                }
+                if (!String(data.contact || '').trim() && saved.phones[0]) {
+                  setValue('contact', formatPhoneNumber(saved.phones[0]));
+                }
+              }
+            } catch (savedLoadError) {
+              console.warn('Saved details are unavailable', savedLoadError);
+            }
+          }
         }
         if (isPreview && !cancelled) { setLoadedPreviewSearch(location.search); setPreviewReady(true); }
       } catch (err) {
@@ -676,6 +701,8 @@ const OrderForm = (): React.JSX.Element => {
   const isDifferentReceiver = watch('isDifferentReceiver');
   const watchedProducts = watch('products');
   const addressValue = watch('address');
+  const nameValue = watch('name');
+  const contactValue = watch('contact');
   const watchPrice = watch('price');
   const watchPaymentOption = watch('paymentOption');
 
@@ -1189,6 +1216,14 @@ const OrderForm = (): React.JSX.Element => {
               placeholder="e.g. Juan dela Cruz"
               isCapitalized
             />
+            {savedDetails && (
+              <SavedChips
+                label="Your saved names"
+                options={savedDetails.names}
+                value={nameValue || ''}
+                onPick={(name) => setValue('name', name, { shouldValidate: true, shouldDirty: true })}
+              />
+            )}
             <Input<OrderFormData>
               label="Contact Number"
               name="contact"
@@ -1199,6 +1234,15 @@ const OrderForm = (): React.JSX.Element => {
               type="tel"
               isPhoneNumber
             />
+            {savedDetails && (
+              <SavedChips
+                label="Your saved numbers"
+                options={savedDetails.phones}
+                value={contactValue || ''}
+                format={formatPhoneNumber}
+                onPick={(phone) => setValue('contact', formatPhoneNumber(phone), { shouldValidate: true, shouldDirty: true })}
+              />
+            )}
           </FormSection>
 
           <FormSection title="Delivery Information">
@@ -1245,6 +1289,20 @@ const OrderForm = (): React.JSX.Element => {
                   <input type="hidden" {...register('address', { required: deliveryMethod === 'Delivery' ? 'Address is required for delivery' : false })} />
                   {errors.address && <p id="address-error" className="text-red-500 text-xs mt-1" role="alert">{errors.address.message}</p>}
                 </div>
+
+                {savedDetails && (
+                  <SavedAddressList
+                    addresses={savedDetails.addresses}
+                    value={addressValue || ''}
+                    onPick={(saved: SavedAddress) => {
+                      setValue('address', saved.address, { shouldValidate: true, shouldDirty: true });
+                      const pin = saved.lat !== null && saved.lng !== null ? { lat: saved.lat, lng: saved.lng } : null;
+                      setDeliveryCoordinates(pin);
+                      setAddressSource(pin ? 'map' : 'manual');
+                      clearErrors('address');
+                    }}
+                  />
+                )}
 
                 <MapPlaceholder
                   address={addressValue}
