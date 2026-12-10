@@ -5,9 +5,11 @@ import { googleMapsApiKey } from '../services/googleMaps';
 interface MapPlaceholderProps {
     address?: string;
     coordinates?: { lat: number; lng: number } | null;
+    /** Opens the address window so the customer can add a map pin. */
+    onAddPin?: () => void;
 }
 
-const MapPlaceholder = ({ address, coordinates }: MapPlaceholderProps): React.JSX.Element => {
+const MapPlaceholder = ({ address, coordinates, onAddPin }: MapPlaceholderProps): React.JSX.Element => {
     const [imageFailed, setImageFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -77,6 +79,29 @@ const MapPlaceholder = ({ address, coordinates }: MapPlaceholderProps): React.JS
     }
 
     const hasAddress = Boolean(address?.trim());
+
+    // Typed address but no pin: the pin is optional, but ask for it strongly.
+    if (hasAddress && !hasUsableCoordinates && googleMapsApiKey && onAddPin) {
+        return (
+            <div className="w-full rounded-2xl border border-amber-300 bg-amber-50 mb-4 p-4" role="status" aria-labelledby="add-pin-title">
+                <p id="add-pin-title" className="flex items-center gap-2 font-semibold text-gray-900">
+                    <MapPin className="h-5 w-5 text-amber-600 shrink-0" aria-hidden="true" />
+                    No map pin yet
+                </p>
+                <p className="text-sm text-gray-700 mt-1">
+                    Our rider uses the pin to find your exact gate. Without a pin, the rider may need to call you for directions.
+                </p>
+                <button
+                    type="button"
+                    onClick={onAddPin}
+                    className="w-full bg-primary text-white font-bold py-3 px-4 rounded-2xl hover:bg-opacity-90 transition-colors mt-3"
+                >
+                    Add my map pin
+                </button>
+                <p className="text-xs text-gray-500 mt-2 text-center">You can still submit the form without a pin.</p>
+            </div>
+        );
+    }
 
     return (
         <div className="w-full min-h-[160px] rounded-2xl bg-gray-100 flex items-center justify-center border border-gray-300 mb-4 p-5">

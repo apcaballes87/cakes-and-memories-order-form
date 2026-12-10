@@ -1246,7 +1246,11 @@ const OrderForm = (): React.JSX.Element => {
                   {errors.address && <p id="address-error" className="text-red-500 text-xs mt-1" role="alert">{errors.address.message}</p>}
                 </div>
 
-                <MapPlaceholder address={addressValue} coordinates={deliveryCoordinates} />
+                <MapPlaceholder
+                  address={addressValue}
+                  coordinates={deliveryCoordinates}
+                  onAddPin={isPreview ? undefined : () => setAddressModalOpen(true)}
+                />
 
                 <Checkbox<OrderFormData> label="Different Receiver" name="isDifferentReceiver" register={register} />
                 {isDifferentReceiver && (
