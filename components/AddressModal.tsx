@@ -61,6 +61,8 @@ const AddressModal: React.FC<AddressModalProps> = ({
     const [mapStatus, setMapStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
     const [error, setError] = useState<string | null>(null);
     const [addressError, setAddressError] = useState<string | null>(null);
+    // The pin is optional, but we ask once before the customer continues without one.
+    const [pinReminderShown, setPinReminderShown] = useState(false);
     const [isAutocompleteAvailable, setIsAutocompleteAvailable] = useState(true);
 
     const mapRef = useRef<HTMLDivElement>(null);
@@ -89,6 +91,7 @@ const AddressModal: React.FC<AddressModalProps> = ({
 
         setError(null);
         setAddressError(null);
+        setPinReminderShown(false);
 
         if (currentSelection) {
             setDeliveryAddress(currentSelection.address);
@@ -319,11 +322,20 @@ const AddressModal: React.FC<AddressModalProps> = ({
         );
     };
 
-    const handleConfirm = () => {
+    const canPinOnMap = !isManualMode && mapStatus === 'ready';
+    const hasPin = !isManualMode && isUsableCoordinates(pinnedCoordinates);
+    const showPinReminder = pinReminderShown && canPinOnMap && !hasPin;
+
+    const handleConfirm = (options: { withoutPin?: boolean } = {}) => {
         const address = deliveryAddress.trim();
         if (!address) {
             setAddressError('Complete delivery address is required.');
             completeAddressRef.current?.focus();
+            return;
+        }
+
+        if (canPinOnMap && !hasPin && !options.withoutPin) {
+            setPinReminderShown(true);
             return;
         }
 
@@ -389,7 +401,7 @@ const AddressModal: React.FC<AddressModalProps> = ({
                                     </p>
                                 )}
                                 <p className="text-xs text-gray-600 min-h-[16px]">
-                                    {pinnedAddress || 'Search above or drag the map to position the pin.'}
+                                    {pinnedAddress || 'Search above, drag the map, or tap the location button to put the pin on your gate.'}
                                 </p>
                                 {error && mapStatus !== 'error' && (
                                     <p className="text-xs text-red-600 mt-2" role="status">{error}</p>
@@ -437,13 +449,40 @@ const AddressModal: React.FC<AddressModalProps> = ({
                             <p id="complete-address-error" className="text-xs text-red-600 mt-1" role="alert">{addressError}</p>
                         )}
 
-                        <button
-                            type="button"
-                            onClick={handleConfirm}
-                            className="w-full bg-primary text-white font-bold py-3 px-4 rounded-2xl hover:bg-opacity-90 transition-colors mt-4"
-                        >
-                            Confirm Address
-                        </button>
+                        {showPinReminder ? (
+                            <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4" role="alert" aria-labelledby="pin-reminder-title">
+                                <p id="pin-reminder-title" className="flex items-center gap-2 font-semibold text-gray-900">
+                                    <MapPin size={18} className="text-amber-600 shrink-0" aria-hidden="true" />
+                                    Please add a map pin
+                                </p>
+                                <p className="text-sm text-gray-700 mt-1">
+                                    Our rider uses the pin to find your exact gate. Move the map so the pin is on your place, or tap “Use my location”.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={handleUseCurrentLocation}
+                                    className="w-full flex items-center justify-center gap-2 bg-primary text-white font-bold py-3 px-4 rounded-2xl hover:bg-opacity-90 transition-colors mt-3"
+                                >
+                                    <LocateFixed size={18} aria-hidden="true" />
+                                    Use my location
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleConfirm({ withoutPin: true })}
+                                    className="w-full py-2 px-4 rounded-2xl text-sm font-medium text-gray-600 hover:bg-amber-100 transition-colors mt-2"
+                                >
+                                    Continue without a pin
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => handleConfirm()}
+                                className="w-full bg-primary text-white font-bold py-3 px-4 rounded-2xl hover:bg-opacity-90 transition-colors mt-4"
+                            >
+                                Confirm Address
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
