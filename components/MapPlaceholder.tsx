@@ -89,7 +89,7 @@ const MapPlaceholder = ({ address, coordinates, onAddPin }: MapPlaceholderProps)
                     No map pin yet
                 </p>
                 <p className="text-sm text-gray-700 mt-1">
-                    Our rider uses the pin to find your exact gate. Without a pin, the rider may need to call you for directions.
+                    Our rider uses the pin to find your exact gate. Without a pin, the rider may need to call you for directions. With a pin, you also see your estimated delivery fee.
                 </p>
                 <button
                     type="button"

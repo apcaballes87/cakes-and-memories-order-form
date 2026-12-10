@@ -9,6 +9,7 @@ import Header from '../components/Header';
 import FormSection from '../components/FormSection';
 import { Input, Textarea, Checkbox, ChoiceChipGroup } from '../components/FormElements';
 import MapPlaceholder from '../components/MapPlaceholder';
+import DeliveryFeeEstimate from '../components/DeliveryFeeEstimate';
 import AddressModal from '../components/AddressModal';
 import { SavedAddressList, SavedChips, parseSavedDetails, type SavedAddress, type SavedDetails } from '../components/SavedChoices';
 import { formatPhoneNumber } from '../utils/helpers';
@@ -1309,6 +1310,9 @@ const OrderForm = (): React.JSX.Element => {
                   coordinates={deliveryCoordinates}
                   onAddPin={isPreview ? undefined : () => setAddressModalOpen(true)}
                 />
+                {!isPreview && (
+                  <DeliveryFeeEstimate facebookU={normalizedFacebookU} coordinates={deliveryCoordinates} />
+                )}
 
                 <Checkbox<OrderFormData> label="Different Receiver" name="isDifferentReceiver" register={register} />
                 {isDifferentReceiver && (
