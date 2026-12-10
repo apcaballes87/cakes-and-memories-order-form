@@ -29,11 +29,14 @@ const CEBU_CITY_SEARCH_BOUNDS = {
     west: CEBU_CITY_CENTER.lng - (CEBU_CITY_SEARCH_RADIUS_METERS / (111_320 * Math.cos(CEBU_CITY_CENTER.lat * Math.PI / 180))),
 };
 const MAP_READY_TIMEOUT_MS = 10_000;
+// A pin within 25 m of the default map center is the map nobody moved, not a customer pin.
+const DEFAULT_CENTER_RADIUS_METERS = 25;
 const isUsableCoordinates = (coordinates: Coordinates | null): coordinates is Coordinates => Boolean(
     coordinates &&
     Number.isFinite(coordinates.lat) &&
     Number.isFinite(coordinates.lng) &&
-    !(coordinates.lat === 0 && coordinates.lng === 0),
+    !(coordinates.lat === 0 && coordinates.lng === 0) &&
+    distanceFromCebuCityMeters(coordinates) >= DEFAULT_CENTER_RADIUS_METERS,
 );
 
 const distanceFromCebuCityMeters = ({ lat, lng }: Coordinates) => {
