@@ -99,7 +99,7 @@ const DeliveryFeeEstimate = ({ facebookU, coordinates }: DeliveryFeeEstimateProp
             <p className="text-sm text-gray-700 mt-2">
                 Pay this in cash to the Lalamove driver on the day of delivery.
             </p>
-            <p className="text-xs text-gray-600 mt-1">
+            <p className="text-xs font-medium text-red-600 mt-1">
                 This is an estimate. The final price may change because of traffic and driver demand.
             </p>
         </div>

@@ -17,7 +17,7 @@ describe('DeliveryFeeEstimate', () => {
     expect(await screen.findByText('Estimated delivery fee: ₱236', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText('Lalamove car, about 4.1 km from our shop.')).toBeInTheDocument();
     expect(screen.getByText('Pay this in cash to the Lalamove driver on the day of delivery.')).toBeInTheDocument();
-    expect(screen.getByText('This is an estimate. The final price may change because of traffic and driver demand.')).toBeInTheDocument();
+    expect(screen.getByText('This is an estimate. The final price may change because of traffic and driver demand.')).toHaveClass('text-red-600');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(DELIVERY_FEE_ENDPOINT);
     expect(JSON.parse(init.body)).toEqual({ facebookU: LINK, lat: 10.34012, lng: 123.89521 });
