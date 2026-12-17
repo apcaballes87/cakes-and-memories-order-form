@@ -13,6 +13,7 @@ import DeliveryFeeEstimate from '../components/DeliveryFeeEstimate';
 import { clearDraft, filesSignature, loadDraftFiles, loadDraftText, pruneDraftFiles, regularFormKey, saveDraftFiles, saveDraftText } from '../utils/formDraftStorage';
 import AddressModal from '../components/AddressModal';
 import { SavedAddressList, SavedChips, parseSavedDetails, type SavedAddress, type SavedDetails } from '../components/SavedChoices';
+import { isPickupAddress, prefilledReceiver, sameText } from '../utils/prefill';
 import { formatPhoneNumber } from '../utils/helpers';
 import { Plus, Trash2, LoaderCircle } from 'lucide-react';
 import {
@@ -594,7 +595,10 @@ const OrderForm = (): React.JSX.Element => {
           setValue('facebookname', data.facebookname || '');
           setValue('name', data.Name || '');
           setValue('contact', data.contact || '');
-          setValue('address', data.Addres || '');
+          const pickupDraft = isPickupAddress(data.Addres);
+          // A pickup draft keeps the address box empty, so switching to Delivery asks for a real address
+          // instead of sending "PICKUP - Cakes and Memories Treehouse" as the delivery address.
+          setValue('address', pickupDraft ? '' : data.Addres || '');
           const latitude = Number(data.latitude);
           const longitude = Number(data.longitude);
           if (
@@ -641,10 +645,17 @@ const OrderForm = (): React.JSX.Element => {
           }
           setValue('preExistingPaymentScreenshot', savedReceipt);
 
-          if (data.Addres?.toLowerCase().includes('pickup')) {
+          if (pickupDraft) {
             setValue('deliveryMethod', 'Pickup at Treehouse');
           } else {
             setValue('deliveryMethod', 'Delivery');
+            // A different receiver from the chat (for example a surprise cake) is shown, not lost.
+            const receiver = prefilledReceiver(data);
+            if (receiver) {
+              setValue('isDifferentReceiver', true);
+              setValue('receiverName', receiver.name);
+              setValue('receiverContact', formatPhoneNumber(receiver.contact));
+            }
           }
 
           // Repeat customer: offer their saved details. Never blocks the form.
@@ -656,7 +667,9 @@ const OrderForm = (): React.JSX.Element => {
               if (!cancelled && saved) {
                 setSavedDetails(saved);
                 // Fill a blank name and number with the newest saved ones. The address stays the customer's choice.
-                if (!String(data.Name || '').trim() && saved.names[0]) {
+                // The chat AI usually copies the Facebook name (often a nickname); a name from a past order is better.
+                const prefilledName = String(data.Name || '').trim();
+                if ((!prefilledName || sameText(prefilledName, data.facebookname)) && saved.names[0]) {
                   setValue('name', saved.names[0]);
                 }
                 if (!String(data.contact || '').trim() && saved.phones[0]) {
